@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel — See Images as Data</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07090d;
+      --panel: rgba(11, 15, 22, 0.72);
+      --panel-solid: #0f141e;
+      --border: rgba(170, 200, 255, 0.16);
+      --text: #e8edf8;
+      --muted: #8a93a6;
+      --accent: #7cb9ff;
+      --accent-2: #9b7dff;
+      --danger: #ff5a7b;
+      --ok: #5cffbe;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      cursor: none;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 30% 20%, #111b2b 0%, #07090d 45%, #06070a 100%);
+    }
+
+    .spline-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      opacity: 0.35;
+      filter: saturate(0.65) contrast(1.1);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #view {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      image-rendering: pixelated;
+    }
+
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(124, 185, 255, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124, 185, 255, 0.07) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mix-blend-mode: screen;
+      opacity: 0.25;
+    }
+
+    .noise-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background-image: radial-gradient(circle at 10% 20%, rgba(255,255,255,0.06), transparent 35%),
+                        radial-gradient(circle at 80% 60%, rgba(255,255,255,0.04), transparent 30%);
+      opacity: 0.33;
+      animation: floatNoise 7s linear infinite alternate;
+    }
+
+    @keyframes floatNoise {
+      from { transform: translate3d(-1%, 0, 0); }
+      to   { transform: translate3d(1%, -1.5%, 0); }
+    }
+
+    .topbar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      top: 16px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(124, 185, 255, 0.18), 0 0 14px rgba(124, 185, 255, 0.8);
+      animation: blink 1.9s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(0.7); opacity: 0.6; }
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-sub {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-family: "JetBrains Mono", monospace;
+      backdrop-filter: blur(8px);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.18s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .btn:hover {
+      border-color: rgba(124, 185, 255, 0.45);
+      color: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(3, 7, 14, 0.3);
+    }
+
+    .btn.active {
+      border-color: rgba(124, 185, 255, 0.65);
+      background: rgba(124, 185, 255, 0.12);
+      color: #fff;
+    }
+
+    .hero-copy {
+      position: absolute;
+      left: 24px;
+      bottom: 24px;
+      z-index: 10;
+      width: min(580px, calc(100vw - 40px));
+      padding: 18px 18px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(15, 19, 28, 0.78), rgba(12, 16, 24, 0.62));
+      backdrop-filter: blur(14px);
+    }
+
+    .hero-title {
+      font-size: clamp(36px, 7vw, 84px);
+      line-height: 0.92;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+      background: linear-gradient(120deg, #cde6ff, #93b8ff 40%, #a48cff 75%, #ceddff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .morph-line {
+      display: inline-block;
+      min-height: 32px;
+      font-size: clamp(22px, 3vw, 34px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .morph-line.fade {
+      opacity: 0.1;
+      transform: translateY(6px);
+    }
+
+    .hero-sub {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+      margin-bottom: 10px;
+      max-width: 520px;
+    }
+
+    .hints {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #98abc8;
+      letter-spacing: 0.04em;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      opacity: 0.9;
+    }
+
+    .hint-pill {
+      padding: 6px 8px;
+      border: 1px solid rgba(152, 171, 200, 0.26);
+      border-radius: 8px;
+      background: rgba(20, 27, 41, 0.6);
+    }
+
+    .lab-panel {
+      position: absolute;
+      top: 78px;
+      right: 16px;
+      bottom: 16px;
+      width: min(360px, calc(100vw - 32px));
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(13, 18, 27, 0.9), rgba(11, 15, 22, 0.82));
+      backdrop-filter: blur(14px);
+      z-index: 12;
+      padding: 14px;
+      overflow-y: auto;
+      transform: translateX(110%);
+      opacity: 0;
+      transition: transform 0.36s cubic-bezier(.2,.8,.2,1), opacity 0.32s ease;
+      pointer-events: none;
+    }
+
+    body.lab-active .lab-panel {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .lab-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 2px;
+      letter-spacing: 0.01em;
+    }
+
+    .lab-sub {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .section {
+      border: 1px solid rgba(170, 200, 255, 0.12);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 10px;
+      background: rgba(9, 12, 18, 0.5);
+    }
+
+    .section h3 {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      color: #9db0cf;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .row:last-child {
+      margin-bottom: 0;
+    }
+
+    .label {
+      font-size: 12px;
+      color: #ccd7ed;
+    }
+
+    .value {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #c7d7f3;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    select {
+      width: 100%;
+      background: #0d1320;
+      color: var(--text);
+      border: 1px solid rgba(170, 200, 255, 0.2);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .small {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(170, 200, 255, 0.24);
+      background: rgba(18, 24, 36, 0.8);
+      color: #edf3ff;
+      cursor: pointer;
+      transition: 0.16s ease;
+    }
+
+    .small:hover {
+      border-color: rgba(124, 185, 255, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .small.active {
+      border-color: rgba(124, 185, 255, 0.65);
+      background: rgba(124, 185, 255, 0.16);
+    }
+
+    .small.danger {
+      border-color: rgba(255, 90, 123, 0.45);
+      color: #ffd5df;
+    }
+
+    .status {
+      margin-top: 4px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: #96a8c4;
+      line-height: 1.5;
+    }
+
+    .cursor {
+      position: fixed;
+      width: 34px;
+      height: 34px;
+      margin-left: -17px;
+      margin-top: -17px;
+      border-radius: 50%;
+      border: 1px solid rgba(154, 206, 255, 0.9);
+      box-shadow: 0 0 0 4px rgba(124, 185, 255, 0.2), 0 0 22px rgba(124, 185, 255, 0.42);
+      pointer-events: none;
+      z-index: 50;
+      transition: transform 0.14s ease, width 0.14s ease, height 0.14s ease, margin 0.14s ease, border-color 0.14s ease;
+      mix-blend-mode: screen;
+    }
+
+    .cursor.brush {
+      border-color: rgba(92, 255, 190, 0.9);
+      box-shadow: 0 0 0 4px rgba(92, 255, 190, 0.24), 0 0 20px rgba(92, 255, 190, 0.45);
+    }
+
+    .cursor.hidden {
+      opacity: 0;
+    }
+
+    .glitch {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.07) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(90deg, rgba(124,185,255,0.08) 0 1px, transparent 1px 22px);
+      mix-blend-mode: screen;
+    }
+
+    .glitch.on {
+      animation: glitchPulse 620ms ease;
+    }
+
+    @keyframes glitchPulse {
+      0% { opacity: 0; transform: translateX(0); }
+      10% { opacity: 0.9; transform: translateX(-5px); }
+      20% { opacity: 0.3; transform: translateX(4px); }
+      35% { opacity: 0.7; transform: translateX(-2px); }
+      50% { opacity: 0.2; transform: translateX(2px); }
+      100% { opacity: 0; transform: translateX(0); }
+    }
+
+    @media (max-width: 900px) {
+      .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .top-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .hero-copy {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        bottom: 12px;
+      }
+
+      .lab-panel {
+        top: 132px;
+      }
+
+      .hints {
+        font-size: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <iframe
+      class="spline-bg"
+      src="https://my.spline.design/hoverscrolleffect-IwxBzJgYhA73OJds2g9F1k4k/"
+      title="Pixel 3D scene"
+      loading="eager"
+      allowfullscreen
+    ></iframe>
+
+    <canvas id="view"></canvas>
+    <div class="grid-overlay"></div>
+    <div class="noise-overlay"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-title">Pixel</div>
+          <div class="brand-sub">see images as data</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="chip" id="statusMode">mode: surveillance</div>
+        <div class="chip" id="statusPixel">pixel: 14 px</div>
+        <button class="btn" id="uploadBtn">Upload image</button>
+      </div>
+    </header>
+
+    <section class="hero-copy">
+      <h1 class="hero-title">Pixel</h1>
+      <div class="morph-line" id="morphText">This is a photo.</div>
+      <p class="hero-sub">
+        Interactive pixel magnifier. Hover to inspect, scroll to change scale,
+        click to lock regions, then upload your image to enter <b>Pixel Lab</b>.
+      </p>
+      <div class="hints">
+        <div class="hint-pill">Scroll → pixel size</div>
+        <div class="hint-pill">Hover → local pixelation</div>
+        <div class="hint-pill">Click → lock area</div>
+        <div class="hint-pill">Upload → Pixel Lab</div>
+      </div>
+    </section>
+
+    <aside class="lab-panel" id="labPanel">
+      <div class="lab-title">Pixel Lab</div>
+      <div class="lab-sub">analyze • obscure • reconstruct</div>
+
+      <div class="section">
+        <h3>Pixelation</h3>
+        <div class="row">
+          <span class="label">Pixel size</span>
+          <span class="value" id="pixelValue">14 px</span>
+        </div>
+        <input id="pixelSlider" type="range" min="2" max="64" value="14" />
+      </div>
+
+      <div class="section">
+        <h3>Modes</h3>
+        <select id="modeSelect">
+          <option value="surveillance">Surveillance mode</option>
+          <option value="government">Government mode</option>
+          <option value="retro">Retro mode</option>
+          <option value="forensics">Forensics mode</option>
+        </select>
+      </div>
+
+      <div class="section">
+        <h3>Controls</h3>
+        <div class="controls-grid">
+          <button class="small active" id="magnifierToggle">Magnifier ON</button>
+          <button class="small" id="beforeToggle">Before / After</button>
+          <button class="small" id="brushToggle">Region Brush</button>
+          <button class="small danger" id="clearRegions">Clear Regions</button>
+        </div>
+        <div class="status" id="statusText">
+          Status: Hover to inspect. Click to lock a pixelated area.
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Shortcuts</h3>
+        <div class="status">
+          M — magnifier<br />
+          B — before/after<br />
+          L — lock current point<br />
+          [ / ] — pixel size
+        </div>
+      </div>
+    </aside>
+
+    <div class="cursor" id="cursor"></div>
+    <div class="glitch" id="glitch"></div>
+  </div>
+
+  <input id="uploadInput" type="file" accept="image/*" hidden />
+
+  <script>
+    const view = document.getElementById("view");
+    const ctx = view.getContext("2d", { alpha: true });
+
+    const baseCanvas = document.createElement("canvas");
+    const bctx = baseCanvas.getContext("2d");
+
+    const pixelCanvas = document.createElement("canvas");
+    const pctx = pixelCanvas.getContext("2d");
+
+    const regionCanvas = document.createElement("canvas");
+    const rctx = regionCanvas.getContext("2d");
+
+    const maskCanvas = document.createElement("canvas");
+    const mctx = maskCanvas.getContext("2d");
+
+    const paintMaskCanvas = document.createElement("canvas");
+    const pmctx = paintMaskCanvas.getContext("2d");
+
+    const tinyCanvas = document.createElement("canvas");
+    const tctx = tinyCanvas.getContext("2d");
+
+    const uploadInput = document.getElementById("uploadInput");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const pixelSlider = document.getElementById("pixelSlider");
+    const pixelValue = document.getElementById("pixelValue");
+    const modeSelect = document.getElementById("modeSelect");
+    const magnifierToggle = document.getElementById("magnifierToggle");
+    const beforeToggle = document.getElementById("beforeToggle");
+    const brushToggle = document.getElementById("brushToggle");
+    const clearRegionsBtn = document.getElementById("clearRegions");
+    const statusText = document.getElementById("statusText");
+    const statusMode = document.getElementById("statusMode");
+    const statusPixel = document.getElementById("statusPixel");
+    const cursor = document.getElementById("cursor");
+    const glitch = document.getElementById("glitch");
+    const morphText = document.getElementById("morphText");
+
+    const state = {
+      pixelSize: 14,
+      magnifierRadius: 150,
+      magnifierEnabled: true,
+      showOriginal: false,
+      mode: "surveillance",
+      pointer: { x: 0, y: 0, inside: false },
+      locks: [],
+      brushMode: false,
+      painting: false,
+      paintRadius: 54,
+      labActive: false,
+    };
+
+    let sourceImage = null;
+    let govBars = [];
+    let pixelCacheKey = "";
+    let lastPaint = null;
+    let rafId = null;
+
+    const MORPH_LINES = [
+      "This is a photo.",
+      "This is data.",
+      "This is pixels.",
+    ];
+
+    // ------------------------
+    // Setup
+    // ------------------------
+    resizeCanvases();
+    createDemoImage();
+    fitSourceToView();
+    generateGovernmentBars();
+    updateUI();
+    requestRender();
+
+    window.addEventListener("resize", () => {
+      resizeCanvases();
+      fitSourceToView();
+      generateGovernmentBars();
+      invalidatePixelCache();
+      requestRender();
+    });
+
+    // ------------------------
+    // Input & controls
+    // ------------------------
+    uploadBtn.addEventListener("click", () => uploadInput.click());
+
+    uploadInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        sourceImage = img;
+        document.body.classList.add("lab-active");
+        state.labActive = true;
+        fitSourceToView();
+        invalidatePixelCache();
+        triggerGlitch();
+        setStatus("Pixel Lab active. Fine-tune pixelation with tools on the right.");
+        requestRender();
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    pixelSlider.addEventListener("input", () => {
+      state.pixelSize = Number(pixelSlider.value);
+      invalidatePixelCache();
+      updateUI();
+      requestRender();
+    });
+
+    modeSelect.addEventListener("change", () => {
+      state.mode = modeSelect.value;
+      if (state.mode === "government") generateGovernmentBars();
+      invalidatePixelCache();
+      updateUI();
+      triggerGlitch();
+      setStatus(`Mode switched: ${modeSelect.options[modeSelect.selectedIndex].text}`);
+      requestRender();
+    });
+
+    magnifierToggle.addEventListener("click", () => {
+      state.magnifierEnabled = !state.magnifierEnabled;
+      magnifierToggle.classList.toggle("active", state.magnifierEnabled);
+      magnifierToggle.textContent = state.magnifierEnabled ? "Magnifier ON" : "Magnifier OFF";
+      setStatus(state.magnifierEnabled ? "Magnifier enabled." : "Magnifier disabled.");
+      requestRender();
+    });
+
+    beforeToggle.addEventListener("click", () => {
+      state.showOriginal = !state.showOriginal;
+      beforeToggle.classList.toggle("active", state.showOriginal);
+      setStatus(state.showOriginal ? "Showing original frame." : "Showing processed frame.");
+      requestRender();
+    });
+
+    brushToggle.addEventListener("click", () => {
+      state.brushMode = !state.brushMode;
+      brushToggle.classList.toggle("active", state.brushMode);
+      cursor.classList.toggle("brush", state.brushMode);
+      setStatus(state.brushMode ? "Region brush on. Drag over image to paint pixelated zones." : "Region brush off.");
+      requestRender();
+    });
+
+    clearRegionsBtn.addEventListener("click", () => {
+      state.locks = [];
+      pmctx.clearRect(0, 0, paintMaskCanvas.width, paintMaskCanvas.height);
+      setStatus("Regions and locks cleared.");
+      requestRender();
+    });
+
+    window.addEventListener(
+      "wheel",
+      (event) => {
+        if (event.target.closest(".lab-panel")) return;
+        event.preventDefault();
+        const delta = Math.sign(event.deltaY);
+        state.pixelSize = clamp(state.pixelSize + delta * 2, 2, 64);
+        pixelSlider.value = String(state.pixelSize);
+        invalidatePixelCache();
+        updateUI();
+        requestRender();
+      },
+      { passive: false }
+    );
+
+    view.addEventListener("pointerenter", () => {
+      state.pointer.inside = true;
+      cursor.classList.remove("hidden");
+      requestRender();
+    });
+
+    view.addEventListener("pointerleave", () => {
+      state.pointer.inside = false;
+      state.painting = false;
+      lastPaint = null;
+      cursor.classList.add("hidden");
+      requestRender();
+    });
+
+    view.addEventListener("pointermove", (event) => {
+      const pos = pointerFromEvent(event);
+      state.pointer.x = pos.x;
+      state.pointer.y = pos.y;
+      updateCursor();
+
+      if (state.painting && state.brushMode) {
+        if (lastPaint) {
+          paintStroke(lastPaint.x, lastPaint.y, pos.x, pos.y);
+        } else {
+          paintAt(pos.x, pos.y);
+        }
+        lastPaint = pos;
+        requestRender();
+      } else if (state.magnifierEnabled) {
+        requestRender();
+      }
+    });
+
+    view.addEventListener("pointerdown", (event) => {
+      if (!state.pointer.inside) return;
+      const pos = pointerFromEvent(event);
+      if (state.brushMode) {
+        state.painting = true;
+        lastPaint = pos;
+        paintAt(pos.x, pos.y);
+        setStatus("Painting region mask...");
+        requestRender();
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (state.painting) {
+        state.painting = false;
+        lastPaint = null;
+        setStatus("Region painted.");
+      }
+    });
+
+    view.addEventListener("click", (event) => {
+      if (state.brushMode) return;
+      const pos = pointerFromEvent(event);
+      toggleLockAt(pos.x, pos.y);
+      requestRender();
+    });
+
+    window.addEventListener("keydown", (event) => {
+      const k = event.key;
+      if (k === "m" || k === "M") {
+        magnifierToggle.click();
+      } else if (k === "b" || k === "B") {
+        beforeToggle.click();
+      } else if (k === "l" || k === "L") {
+        if (state.pointer.inside) {
+          toggleLockAt(state.pointer.x, state.pointer.y);
+          requestRender();
+        }
+      } else if (k === "]") {
+        state.pixelSize = clamp(state.pixelSize + 2, 2, 64);
+        pixelSlider.value = String(state.pixelSize);
+        invalidatePixelCache();
+        updateUI();
+        requestRender();
+      } else if (k === "[") {
+        state.pixelSize = clamp(state.pixelSize - 2, 2, 64);
+        pixelSlider.value = String(state.pixelSize);
+        invalidatePixelCache();
+        updateUI();
+        requestRender();
+      }
+    });
+
+    // ------------------------
+    // Morph text
+    // ------------------------
+    let morphIndex = 0;
+    setInterval(() => {
+      morphText.classList.add("fade");
+      setTimeout(() => {
+        morphIndex = (morphIndex + 1) % MORPH_LINES.length;
+        morphText.textContent = MORPH_LINES[morphIndex];
+        morphText.classList.remove("fade");
+      }, 240);
+    }, 2300);
+
+    // Refresh timestamp overlays / subtle live effect
+    setInterval(() => requestRender(), 1200);
+
+    // ------------------------
+    // Rendering pipeline
+    // ------------------------
+    function requestRender() {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        render();
+      });
+    }
+
+    function render() {
+      const w = view.width;
+      const h = view.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Draw base layer
+      ctx.save();
+      ctx.filter = getBaseFilter(state.mode);
+      ctx.drawImage(baseCanvas, 0, 0);
+      ctx.restore();
+
+      // Early exit for before/after mode
+      if (!state.showOriginal) {
+        composeMask();
+        ensurePixelLayer();
+
+        rctx.clearRect(0, 0, w, h);
+        rctx.drawImage(pixelCanvas, 0, 0);
+        rctx.globalCompositeOperation = "destination-in";
+        rctx.drawImage(maskCanvas, 0, 0);
+        rctx.globalCompositeOperation = "source-over";
+
+        if (state.mode === "forensics") {
+          rctx.save();
+          rctx.globalAlpha = 0.22;
+          rctx.filter = "contrast(1.35) brightness(1.05) blur(0.7px)";
+          rctx.drawImage(baseCanvas, 0, 0);
+          rctx.restore();
+        }
+
+        ctx.drawImage(regionCanvas, 0, 0);
+      }
+
+      drawModeOverlay();
+      drawLockMarkers();
+    }
+
+    function ensurePixelLayer() {
+      const effectivePixel = getEffectivePixelSize();
+      const key = `${effectivePixel}|${state.mode}|${baseCanvas.width}x${baseCanvas.height}`;
+      if (key === pixelCacheKey) return;
+
+      pixelCacheKey = key;
+      const w = baseCanvas.width;
+      const h = baseCanvas.height;
+
+      const downW = Math.max(1, Math.floor(w / effectivePixel));
+      const downH = Math.max(1, Math.floor(h / effectivePixel));
+
+      tinyCanvas.width = downW;
+      tinyCanvas.height = downH;
+
+      tctx.clearRect(0, 0, downW, downH);
+      tctx.filter = getPixelFilter(state.mode);
+      tctx.drawImage(baseCanvas, 0, 0, downW, downH);
+
+      pctx.clearRect(0, 0, w, h);
+      pctx.imageSmoothingEnabled = false;
+      pctx.drawImage(tinyCanvas, 0, 0, downW, downH, 0, 0, w, h);
+    }
+
+    function composeMask() {
+      const w = maskCanvas.width;
+      const h = maskCanvas.height;
+      mctx.clearRect(0, 0, w, h);
+
+      // Painted regions
+      mctx.drawImage(paintMaskCanvas, 0, 0);
+
+      // Locked circles
+      for (const lock of state.locks) {
+        drawFeatherCircle(mctx, lock.x, lock.y, lock.radius, 0.45, 1);
+      }
+
+      // Live magnifier
+      if (state.magnifierEnabled && state.pointer.inside) {
+        drawFeatherCircle(
+          mctx,
+          state.pointer.x,
+          state.pointer.y,
+          state.magnifierRadius,
+          0.44,
+          1
+        );
+      }
+    }
+
+    function drawModeOverlay() {
+      const w = view.width;
+      const h = view.height;
+
+      if (state.mode === "surveillance") {
+        ctx.save();
+        ctx.globalAlpha = 0.2;
+        for (let y = 0; y < h; y += 3) {
+          ctx.fillStyle = y % 6 === 0 ? "rgba(80,255,180,0.08)" : "rgba(0,0,0,0.08)";
+          ctx.fillRect(0, y, w, 1);
+        }
+        ctx.fillStyle = "rgba(114,255,206,0.66)";
+        ctx.font = "11px JetBrains Mono, monospace";
+        const stamp = new Date().toISOString().replace("T", " ").slice(0, 19);
+        ctx.fillText(`SURV-CAM ${stamp}`, 16, h - 18);
+        ctx.restore();
+      }
+
+      if (state.mode === "government") {
+        ctx.save();
+        ctx.fillStyle = "rgba(0,0,0,0.36)";
+        for (const b of govBars) {
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+        }
+        ctx.strokeStyle = "rgba(255,104,104,0.4)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(14, 14, w - 28, h - 28);
+        ctx.fillStyle = "rgba(255,126,126,0.88)";
+        ctx.font = "700 12px JetBrains Mono, monospace";
+        ctx.fillText("REDACTED // ACCESS RESTRICTED", 20, 36);
+        ctx.restore();
+      }
+
+      if (state.mode === "retro") {
+        ctx.save();
+        ctx.globalAlpha = 0.18;
+        for (let x = 0; x < w; x += 12) {
+          ctx.fillStyle = "rgba(255,255,255,0.04)";
+          ctx.fillRect(x, 0, 1, h);
+        }
+        for (let y = 0; y < h; y += 12) {
+          ctx.fillStyle = "rgba(255,255,255,0.03)";
+          ctx.fillRect(0, y, w, 1);
+        }
+        ctx.restore();
+      }
+
+      if (state.mode === "forensics") {
+        ctx.save();
+        ctx.strokeStyle = "rgba(140,230,255,0.24)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 3; i++) {
+          ctx.strokeRect(50 + i * 20, 50 + i * 20, w - 100 - i * 40, h - 100 - i * 40);
+        }
+        ctx.fillStyle = "rgba(140,230,255,0.68)";
+        ctx.font = "11px JetBrains Mono, monospace";
+        ctx.fillText("FORENSICS // RECONSTRUCTION ESTIMATE", 16, h - 18);
+        ctx.restore();
+      }
+    }
+
+    function drawLockMarkers() {
+      if (!state.locks.length) return;
+      ctx.save();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(124,185,255,0.65)";
+      ctx.fillStyle = "rgba(124,185,255,0.18)";
+      for (const lock of state.locks) {
+        ctx.beginPath();
+        ctx.arc(lock.x, lock.y, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // ------------------------
+    // Drawing helpers
+    // ------------------------
+    function drawFeatherCircle(targetCtx, x, y, radius, innerRatio = 0.45, alpha = 1) {
+      const grad = targetCtx.createRadialGradient(
+        x,
+        y,
+        radius * innerRatio,
+        x,
+        y,
+        radius
+      );
+      grad.addColorStop(0, `rgba(255,255,255,${alpha})`);
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      targetCtx.fillStyle = grad;
+      targetCtx.beginPath();
+      targetCtx.arc(x, y, radius, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    function paintAt(x, y) {
+      drawFeatherCircle(pmctx, x, y, state.paintRadius, 0.3, 0.96);
+    }
+
+    function paintStroke(x1, y1, x2, y2) {
+      const dist = Math.hypot(x2 - x1, y2 - y1);
+      const steps = Math.max(1, Math.ceil(dist / 8));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        paintAt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+      }
+    }
+
+    function toggleLockAt(x, y) {
+      const hitIndex = state.locks.findIndex((l) => Math.hypot(l.x - x, l.y - y) < 28);
+      if (hitIndex >= 0) {
+        state.locks.splice(hitIndex, 1);
+        setStatus("Lock removed.");
+      } else {
+        state.locks.push({ x, y, radius: state.magnifierRadius });
+        setStatus("Pixel lock added.");
+      }
+    }
+
+    function pointerFromEvent(event) {
+      const rect = view.getBoundingClientRect();
+      return {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      };
+    }
+
+    function updateCursor() {
+      cursor.style.transform = `translate(${state.pointer.x}px, ${state.pointer.y}px)`;
+      const size = clamp(Math.round(state.pixelSize * 1.6), 24, 74);
+      cursor.style.width = `${size}px`;
+      cursor.style.height = `${size}px`;
+      cursor.style.marginLeft = `${-size / 2}px`;
+      cursor.style.marginTop = `${-size / 2}px`;
+    }
+
+    function updateUI() {
+      pixelValue.textContent = `${state.pixelSize} px`;
+      statusMode.textContent = `mode: ${state.mode}`;
+      statusPixel.textContent = `pixel: ${state.pixelSize} px`;
+    }
+
+    function setStatus(text) {
+      statusText.textContent = `Status: ${text}`;
+    }
+
+    function triggerGlitch() {
+      glitch.classList.remove("on");
+      void glitch.offsetWidth;
+      glitch.classList.add("on");
+    }
+
+    function invalidatePixelCache() {
+      pixelCacheKey = "";
+    }
+
+    // ------------------------
+    // Mode helpers
+    // ------------------------
+    function getEffectivePixelSize() {
+      const base = state.pixelSize;
+      if (state.mode === "government") return Math.max(base, 30);
+      if (state.mode === "retro") return Math.max(base, 16);
+      if (state.mode === "forensics") return Math.max(3, Math.floor(base * 0.58));
+      return base;
+    }
+
+    function getBaseFilter(mode) {
+      if (mode === "surveillance") return "grayscale(0.75) contrast(1.14) brightness(0.88)";
+      if (mode === "government") return "grayscale(1) contrast(1.22) brightness(0.74)";
+      if (mode === "retro") return "contrast(1.18) saturate(1.3)";
+      if (mode === "forensics") return "contrast(1.22) saturate(0.92)";
+      return "none";
+    }
+
+    function getPixelFilter(mode) {
+      if (mode === "surveillance") return "contrast(1.3) saturate(0.8)";
+      if (mode === "government") return "contrast(1.35) grayscale(1)";
+      if (mode === "retro") return "contrast(1.5) saturate(1.6)";
+      if (mode === "forensics") return "contrast(1.6) saturate(0.9)";
+      return "none";
+    }
+
+    function generateGovernmentBars() {
+      const w = view.width;
+      const h = view.height;
+      const bars = [];
+      const count = Math.max(4, Math.floor(w / 300));
+      let seed = 1831;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < count; i++) {
+        bars.push({
+          x: Math.floor(rand() * w * 0.8),
+          y: 80 + Math.floor(rand() * (h - 180)),
+          w: 120 + Math.floor(rand() * 280),
+          h: 18 + Math.floor(rand() * 20),
+        });
+      }
+      govBars = bars;
+    }
+
+    // ------------------------
+    // Canvas setup and source image
+    // ------------------------
+    function resizeCanvases() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (const c of [view, baseCanvas, pixelCanvas, regionCanvas, maskCanvas, paintMaskCanvas]) {
+        c.width = w;
+        c.height = h;
+      }
+    }
+
+    function fitSourceToView() {
+      if (!sourceImage) return;
+      const w = baseCanvas.width;
+      const h = baseCanvas.height;
+
+      bctx.clearRect(0, 0, w, h);
+
+      const ratio = Math.max(w / sourceImage.width, h / sourceImage.height);
+      const drawW = sourceImage.width * ratio;
+      const drawH = sourceImage.height * ratio;
+      const x = (w - drawW) / 2;
+      const y = (h - drawH) / 2;
+      bctx.drawImage(sourceImage, x, y, drawW, drawH);
+
+      invalidatePixelCache();
+    }
+
+    function createDemoImage() {
+      const demo = document.createElement("canvas");
+      demo.width = 1920;
+      demo.height = 1080;
+      const g = demo.getContext("2d");
+
+      const bg = g.createLinearGradient(0, 0, demo.width, demo.height);
+      bg.addColorStop(0, "#24385a");
+      bg.addColorStop(0.38, "#152237");
+      bg.addColorStop(1, "#0a101b");
+      g.fillStyle = bg;
+      g.fillRect(0, 0, demo.width, demo.height);
+
+      // Abstract portrait-like structure
+      g.fillStyle = "rgba(255,255,255,0.05)";
+      for (let i = 0; i < 35; i++) {
+        const x = 120 + Math.random() * 1650;
+        const y = 90 + Math.random() * 860;
+        const r = 30 + Math.random() * 120;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Face-ish glow center
+      const faceGrad = g.createRadialGradient(980, 520, 40, 980, 520, 360);
+      faceGrad.addColorStop(0, "rgba(233, 248, 255, 0.8)");
+      faceGrad.addColorStop(0.42, "rgba(120, 160, 225, 0.24)");
+      faceGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = faceGrad;
+      g.fillRect(540, 120, 900, 900);
+
+      // Geometric edges
+      g.strokeStyle = "rgba(172, 208, 255, 0.25)";
+      g.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        g.beginPath();
+        g.moveTo(220 + i * 90, 120);
+        g.lineTo(760 + i * 50, 960);
+        g.stroke();
+      }
+
+      // Noise points
+      for (let i = 0; i < 6000; i++) {
+        const a = Math.random() * 0.3;
+        g.fillStyle = `rgba(220,240,255,${a})`;
+        g.fillRect(Math.random() * demo.width, Math.random() * demo.height, 1, 1);
+      }
+
+      // Text marker
+      g.fillStyle = "rgba(230,240,255,0.18)";
+      g.font = "700 84px Inter, sans-serif";
+      g.fillText("DATA", 130, 920);
+
+      sourceImage = demo;
+    }
+
+    // ------------------------
+    // Utils
+    // ------------------------
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+  </script>
+</body>
+</html>
